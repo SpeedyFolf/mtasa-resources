@@ -417,6 +417,9 @@ local function addPropertyControl( controlType, controlLabelName, controlDescrip
 		for name, value in pairs(addedParameters) do
 			parameters[name] = value
 		end
+		if controlType == "string" and parameters.datafield == "target" then
+			parameters.maxCommas = 2
+		end
 
 		newControl = controlPrototype:create( parameters )
 		newControl:addChangeHandler(function ()

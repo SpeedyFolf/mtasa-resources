@@ -107,6 +107,14 @@ editingControl = {}
 
 local eC = editingControl
 
+local function limitStringCommas(value, maxCommas)
+	local commaCount = 0
+	return value:gsub(",", function()
+		commaCount = commaCount + 1
+		return commaCount <= maxCommas and "," or ""
+	end)
+end
+
 eC.string = {
 	default = {
 		x = 0,
@@ -117,17 +125,44 @@ eC.string = {
 		value = "",
 	},
 	constructor = function( self, info )
-		self.GUI.editField = guiCreateEdit( info.x, info.y, info.width, info.height, tostring(info.value or ""), info.relative, info.parent )
+		self.maxCommas = info.maxCommas
+		local value = tostring(info.value or "")
+		if self.maxCommas then
+			value = limitStringCommas(value, self.maxCommas)
+		end
+		self.GUI.editField = guiCreateEdit( info.x, info.y, info.width, info.height, value, info.relative, info.parent )
 
-		self:addHandler( "onClientGUIChanged", self.GUI.editField, self.callChangeHandlers )
+		self:addHandler( "onClientGUIChanged", self.GUI.editField, function(control)
+			if control.isFilteringCommas then return end
+			control:forceMaxCommas()
+			control:callChangeHandlers()
+		end)
 
 		return self
 	end,
 	setValue = function( self, value )
-		return guiSetText( self.GUI.editField, tostring(value or "") )
+		value = tostring(value or "")
+		if self.maxCommas then
+			value = limitStringCommas(value, self.maxCommas)
+		end
+		return guiSetText( self.GUI.editField, value )
 	end,
 	getValue = function( self )
 		return guiGetText( self.GUI.editField )
+	end,
+	forceMaxCommas = function(self)
+		if not self.maxCommas then return end
+
+		local value = guiGetText(self.GUI.editField)
+		local filteredValue = limitStringCommas(value, self.maxCommas)
+		if filteredValue == value then return end
+
+		local caretIndex = guiEditGetCaretIndex(self.GUI.editField)
+		local filteredCaretIndex = #limitStringCommas(value:sub(1, caretIndex), self.maxCommas)
+		self.isFilteringCommas = true
+		guiSetText(self.GUI.editField, filteredValue)
+		guiEditSetCaretIndex(self.GUI.editField, filteredCaretIndex)
+		self.isFilteringCommas = false
 	end,
 	focus = function(self)
 		setCursorPosition ( guiElementGetScreenPosition(self.GUI.editField) )
